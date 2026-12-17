@@ -1,0 +1,15 @@
+{
+  "type": "record",
+  "name": "BookingCancelled",
+  "namespace": "ticketflow.booking",
+  "fields": [
+    {"name": "message_id",  "type": "string"},
+    {"name": "occurred_at", "type": "long"},
+    {"name": "booking_id",  "type": "string"},
+    {"name": "event_id",    "type": "long"},
+    {"name": "user_id",     "type": "string"},
+    {"name": "seat_nos",    "type": {"type": "array", "items": "string"}},
+    {"name": "reason",      "type": "string"},
+    {"name": "refund",      "type": "boolean", "default": false}
+  ]
+}

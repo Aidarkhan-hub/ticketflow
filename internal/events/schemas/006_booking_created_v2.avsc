@@ -1,0 +1,17 @@
+{
+  "type": "record",
+  "name": "BookingCreated",
+  "namespace": "ticketflow.booking",
+  "doc": "v2: добавлено необязательное поле channel (web/mobile). Совместимо в обе стороны: у нового поля есть default.",
+  "fields": [
+    {"name": "message_id",   "type": "string"},
+    {"name": "occurred_at",  "type": "long", "doc": "unix millis"},
+    {"name": "booking_id",   "type": "string"},
+    {"name": "event_id",     "type": "long"},
+    {"name": "user_id",      "type": "string"},
+    {"name": "seat_nos",     "type": {"type": "array", "items": "string"}},
+    {"name": "amount_cents", "type": "int"},
+    {"name": "currency",     "type": "string", "default": "KZT"},
+    {"name": "channel",      "type": ["null", "string"], "default": null}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "PaymentFailed",
+  "namespace": "ticketflow.payment",
+  "fields": [
+    {"name": "message_id",  "type": "string"},
+    {"name": "occurred_at", "type": "long"},
+    {"name": "payment_id",  "type": "string"},
+    {"name": "booking_id",  "type": "string"},
+    {"name": "event_id",    "type": "long"},
+    {"name": "reason",      "type": "string"}
+  ]
+}

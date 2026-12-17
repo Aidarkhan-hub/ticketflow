@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" font-family="DejaVu Sans, Helvetica, Arial, sans-serif" xmlns:c2pa="http://c2pa.org/manifest">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/>
+    </marker>
+    <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/>
+    </marker>
+    <style>
+      .t  { font-size: 15px; font-weight: 700; fill: #0f172a; }
+      .s  { font-size: 12px; fill: #334155; }
+      .xs { font-size: 11px; fill: #475569; }
+      .lk { font-size: 11.5px; fill: #c2410c; font-weight: 600; }
+      .ld { font-size: 11.5px; fill: #1d4ed8; font-weight: 600; }
+      .lh { font-size: 11.5px; fill: #334155; font-weight: 600; }
+      .svc { fill: #ecfdf5; stroke: #059669; stroke-width: 1.6; }
+      .db  { fill: #eff6ff; stroke: #1d4ed8; stroke-width: 1.6; }
+      .kf  { fill: #fff7ed; stroke: #c2410c; stroke-width: 1.6; }
+      .gw  { fill: #f8fafc; stroke: #334155; stroke-width: 1.6; }
+      .grp { fill: none; stroke: #94a3b8; stroke-width: 1.2; stroke-dasharray: 6 4; }
+    </style>
+  </defs>
+
+  <rect width="1280" height="900" fill="#ffffff"/>
+  <text x="40" y="44" font-size="24" font-weight="700" fill="#0f172a">TicketFlow — архитектура</text>
+  <text x="40" y="68" class="s">Бронирование билетов: Go-микросервисы · PostgreSQL (primary + streaming replica) · Kafka KRaft ×3 · сага через события</text>
+
+  <!-- ================= Client + Gateway ================= -->
+  <rect x="40" y="380" width="130" height="70" rx="10" class="gw"/>
+  <text x="105" y="410" text-anchor="middle" class="t">Клиент</text>
+  <text x="105" y="430" text-anchor="middle" class="xs">curl / loadtest</text>
+
+  <rect x="215" y="370" width="150" height="90" rx="10" class="gw"/>
+  <text x="290" y="400" text-anchor="middle" class="t">nginx</text>
+  <text x="290" y="420" text-anchor="middle" class="xs">gateway :8080</text>
+  <text x="290" y="437" text-anchor="middle" class="xs">round-robin</text>
+
+  <line x1="170" y1="415" x2="213" y2="415" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="191" y="405" text-anchor="middle" class="lh">HTTP</text>
+  <text x="191" y="432" text-anchor="middle" class="xs">JSON</text>
+
+  <!-- ================= Booking service ×2 ================= -->
+  <rect x="405" y="300" width="300" height="240" rx="12" class="grp"/>
+  <text x="415" y="292" class="xs">stateless × 2 инстанса</text>
+  <rect x="425" y="315" width="260" height="100" rx="10" class="svc"/>
+  <text x="555" y="340" text-anchor="middle" class="t">booking-service #1</text>
+  <text x="440" y="362" class="s">• HTTP API: события, места, брони</text>
+  <text x="440" y="380" class="s">• consumer payment.events</text>
+  <text x="440" y="398" class="s">• если лидер: outbox relay, expirer</text>
+  <rect x="425" y="428" width="260" height="100" rx="10" class="svc"/>
+  <text x="555" y="453" text-anchor="middle" class="t">booking-service #2</text>
+  <text x="440" y="475" class="s">та же роль; лидер выбирается</text>
+  <text x="440" y="493" class="s">через pg_try_advisory_lock</text>
+  <text x="440" y="511" class="s">consumer group делит партиции</text>
+
+  <line x1="365" y1="400" x2="423" y2="365" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+  <line x1="365" y1="430" x2="423" y2="478" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+
+  <!-- ================= Kafka ================= -->
+  <rect x="790" y="95" width="450" height="235" rx="12" class="kf"/>
+  <text x="1015" y="122" text-anchor="middle" class="t">Apache Kafka (KRaft, 3 узла)</text>
+  <rect x="815" y="135" width="125" height="44" rx="8" fill="#ffffff" stroke="#c2410c"/>
+  <text x="877" y="162" text-anchor="middle" class="s">kafka-1</text>
+  <rect x="952" y="135" width="125" height="44" rx="8" fill="#ffffff" stroke="#c2410c"/>
+  <text x="1014" y="162" text-anchor="middle" class="s">kafka-2</text>
+  <rect x="1089" y="135" width="125" height="44" rx="8" fill="#ffffff" stroke="#c2410c"/>
+  <text x="1151" y="162" text-anchor="middle" class="s">kafka-3</text>
+  <text x="1015" y="198" text-anchor="middle" class="xs">Raft-кворум контроллеров · RF=3 · min.insync.replicas=2 · acks=all</text>
+  <rect x="815" y="212" width="400" height="44" rx="8" fill="#ffedd5" stroke="#c2410c"/>
+  <text x="830" y="232" class="lk">booking.events</text>
+  <text x="830" y="248" class="xs">6 партиций · key = booking_id · Created / Confirmed / Cancelled</text>
+  <rect x="815" y="266" width="400" height="44" rx="8" fill="#ffedd5" stroke="#c2410c"/>
+  <text x="830" y="286" class="lk">payment.events</text>
+  <text x="830" y="302" class="xs">6 партиций · key = booking_id · Succeeded / Failed</text>
+
+  <!-- booking relay → booking.events -->
+  <path d="M 640 315 C 660 235, 720 234, 813 234" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+  <text x="655" y="222" class="lk">publish (outbox relay)</text>
+  <text x="655" y="237" class="xs">Avro wire format</text>
+  <!-- payment.events → booking consumer -->
+  <path d="M 813 290 C 760 292, 720 330, 687 360" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+  <text x="712" y="315" class="lk">consume</text>
+
+  <!-- ================= Payment / Notification ================= -->
+  <rect x="960" y="380" width="270" height="95" rx="10" class="svc"/>
+  <text x="1095" y="405" text-anchor="middle" class="t">payment-service :8082</text>
+  <text x="975" y="427" class="s">group payment-service ← booking.events</text>
+  <text x="975" y="445" class="s">списание / возврат (компенсация)</text>
+  <text x="975" y="463" class="s">свой outbox → payment.events</text>
+
+  <rect x="960" y="500" width="270" height="95" rx="10" class="svc"/>
+  <text x="1095" y="525" text-anchor="middle" class="t">notification-service :8083</text>
+  <text x="975" y="547" class="s">group notification ← booking.events</text>
+  <text x="975" y="565" class="s">уведомления + read-модель</text>
+  <text x="975" y="583" class="s">продаж (CQRS-проекция)</text>
+
+  <!-- booking.events → payment -->
+  <path d="M 1215 240 C 1262 260, 1262 360, 1200 378" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+  <text x="1238" y="366" class="lk" text-anchor="end">consume</text>
+  <!-- payment → payment.events -->
+  <path d="M 1010 378 C 1010 350, 1010 335, 1010 312" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+  <text x="1018" y="350" class="lk">publish</text>
+  <!-- booking.events → notification -->
+  <path d="M 1217 222 C 1278 240, 1278 520, 1232 540" fill="none" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+
+  <!-- ================= PostgreSQL ================= -->
+  <rect x="300" y="640" width="930" height="215" rx="12" class="grp"/>
+  <text x="315" y="664" class="t">PostgreSQL 16 — single-leader репликация</text>
+
+  <rect x="320" y="680" width="420" height="160" rx="10" class="db"/>
+  <text x="530" y="705" text-anchor="middle" class="t">postgres-primary (чтение + запись)</text>
+  <text x="335" y="728" class="s">booking_db: events, seats*, bookings*, outbox,</text>
+  <text x="335" y="745" class="s">            idempotency_keys, processed_messages</text>
+  <text x="335" y="765" class="s">payment_db: payments, outbox, processed_messages</text>
+  <text x="335" y="785" class="s">notification_db: notifications, event_sales</text>
+  <text x="335" y="810" class="xs">* HASH(event_id), 4 партиции → partition pruning</text>
+  <text x="335" y="826" class="xs">ACID: READ COMMITTED + SELECT … FOR UPDATE (упорядоченно)</text>
+
+  <rect x="860" y="680" width="350" height="160" rx="10" class="db"/>
+  <text x="1035" y="705" text-anchor="middle" class="t">postgres-replica (hot standby)</text>
+  <text x="875" y="730" class="s">только чтение: афиша, схема зала</text>
+  <text x="875" y="750" class="s">pg_basebackup + потоковый WAL</text>
+  <text x="875" y="770" class="s">асинхронная → возможен лаг</text>
+  <text x="875" y="790" class="s">(eventual consistency)</text>
+  <text x="875" y="815" class="xs">упала → чтения уходят на primary</text>
+
+  <line x1="740" y1="760" x2="858" y2="760" stroke="#1d4ed8" stroke-width="2.2" marker-end="url(#ad)"/>
+  <text x="799" y="750" text-anchor="middle" class="ld">WAL stream</text>
+  <text x="799" y="778" text-anchor="middle" class="xs">async</text>
+
+  <!-- booking → primary / replica -->
+  <line x1="500" y1="528" x2="500" y2="678" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ad)"/>
+  <text x="510" y="600" class="ld">запись, транзакции</text>
+  <text x="510" y="615" class="xs">+ read-your-writes</text>
+  <path d="M 640 528 C 700 600, 900 600, 960 678" fill="none" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+  <text x="700" y="557" class="ld">чтения с реплики</text>
+
+  <!-- payment / notification → primary -->
+  <path d="M 960 455 C 850 470, 780 560, 700 678" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#ad)"/>
+  <path d="M 960 575 C 880 590, 800 620, 735 682" fill="none" stroke="#1d4ed8" stroke-width="1.5" marker-end="url(#ad)"/>
+
+  <!-- legend -->
+  <g transform="translate(40,700)">
+    <text x="0" y="0" class="t">Легенда</text>
+    <line x1="0" y1="20" x2="40" y2="20" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+    <text x="50" y="24" class="xs">HTTP / JSON (синхронно)</text>
+    <line x1="0" y1="44" x2="40" y2="44" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ak)"/>
+    <text x="50" y="48" class="xs">Kafka / Avro (асинхронно)</text>
+    <line x1="0" y1="68" x2="40" y2="68" stroke="#1d4ed8" stroke-width="1.8" marker-end="url(#ad)"/>
+    <text x="50" y="72" class="xs">SQL (pgx)</text>
+    <line x1="0" y1="92" x2="40" y2="92" stroke="#1d4ed8" stroke-width="1.8" stroke-dasharray="6 4" marker-end="url(#ad)"/>
+    <text x="50" y="96" class="xs">SQL-чтение с реплики</text>
+  </g>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTplOTFmZTFhNy0xZWVkLTRkZmItODcwYi04MjE2ZmYxZTY0N2IAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaNpWTLGSRhIfFjDNn8PeatIAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoyOTliM2FhOS1mYjYwLTRmZDQtYWI0My1mYzkzN2Q1OWZhNTNscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNodXFL+0JvPWzIRlNxQUb+hgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgg8VI4+MtCYLEh/iRfmKXuay9e3fVcNqGQrLfGzeNDdFqkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaFJz8DtFao2LPg20jYm24pYAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIEzwJjhD4g4xzbyhP0uaF2O6q91vn7v1XOvlLPXcu8sEZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GSncZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmU5MWZlMWE3LTFlZWQtNGRmYi04NzBiLTgyMTZmZjFlNjQ3Yi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjdhZTI0YjY1LTdjNmQtNDJjYS05OTU1LTE4ODRiMGY2ZjQwMXJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCDxUjj4y0JgsSH+JF+Ype5rL17d9Vw2oZCst8bN40N0WqJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg+0LFDLemHc3OsbnTMm0voc7fJ5PU3UHhmLuFDothdK6iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggP3Ovx3zOFjk+c7z+8oakLsQO/zTcAlQXS7EdRZT5JZh0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQG4UMU0MU7+hoq7nWOOOfBpbPE5ehpduAJaCt2ergtbZ0ETKSvk7zMnrZMUYKyNn/QflyEjK/HcyAb19vRjHGpc=</c2pa:manifest></metadata></svg>
