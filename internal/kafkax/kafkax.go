@@ -4,6 +4,7 @@ package kafkax
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -37,8 +38,9 @@ func Header(m kafka.Message, key string) string {
 }
 
 // ErrSkip — сообщение нельзя обработать никогда (битый формат, неизвестная схема).
-// Его логируем и пропускаем, иначе одна «ядовитая» запись заблокирует партицию.
-// В проде такие сообщения отправляют в dead-letter topic.
+// Иначе одна «ядовитая» запись заблокировала бы партицию. Такое сообщение
+// не теряется молча: оно копируется в dead-letter topic "<topic>.dlq"
+// (с заголовками об источнике), и только потом offset коммитится.
 var ErrSkip = errors.New("skip message")
 
 type Handler func(ctx context.Context, m kafka.Message) error
@@ -58,6 +60,15 @@ func Consume(ctx context.Context, log *slog.Logger, brokers []string, group, top
 		CommitInterval: 0, // синхронный коммит
 	})
 	defer r.Close()
+	dlq := &kafka.Writer{
+		Addr:                   kafka.TCP(brokers...),
+		Topic:                  topic + ".dlq",
+		RequiredAcks:           kafka.RequireAll,
+		BatchTimeout:           5 * time.Millisecond,
+		WriteTimeout:           10 * time.Second,
+		AllowAutoTopicCreation: false,
+	}
+	defer dlq.Close()
 	log = log.With("group", group, "topic", topic)
 	log.Info("consumer started")
 
@@ -90,10 +101,36 @@ func Consume(ctx context.Context, log *slog.Logger, brokers []string, group, top
 			return
 		}
 		if errors.Is(err, ErrSkip) {
-			log.Error("poison message skipped", "partition", m.Partition, "offset", m.Offset)
+			log.Error("poison message → dead-letter topic", "partition", m.Partition, "offset", m.Offset)
+			if !sendToDLQ(ctx, log, dlq, m, group) {
+				return // ctx отменён; offset не коммитим, сообщение придёт снова
+			}
 		}
 		if err := r.CommitMessages(ctx, m); err != nil && ctx.Err() == nil {
 			log.Warn("commit failed (message may be redelivered)", "err", err)
 		}
+	}
+}
+
+// sendToDLQ копирует сообщение в dead-letter topic и повторяет попытки,
+// пока запись не удастся: терять «ядовитое» сообщение нельзя, его потом
+// разбирают вручную или перепроигрывают. false — если ctx отменён.
+func sendToDLQ(ctx context.Context, log *slog.Logger, w *kafka.Writer, m kafka.Message, group string) bool {
+	headers := append([]kafka.Header{}, m.Headers...)
+	headers = append(headers,
+		kafka.Header{Key: "dlq-source", Value: []byte(fmt.Sprintf("%s/%d/%d", m.Topic, m.Partition, m.Offset))},
+		kafka.Header{Key: "dlq-consumer-group", Value: []byte(group)},
+	)
+	msg := kafka.Message{Key: m.Key, Value: m.Value, Headers: headers}
+	for {
+		err := w.WriteMessages(ctx, msg)
+		if err == nil {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		log.Error("dlq write failed, will retry", "err", err)
+		time.Sleep(time.Second)
 	}
 }
