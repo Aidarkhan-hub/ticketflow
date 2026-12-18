@@ -128,10 +128,21 @@ services:
     restart: unless-stopped
 
   booking-2:
-    <<: *booking
-    build: !reset null
+    image: ticketflow-app:latest
     pull_policy: never
+    command: ["booking-service"]
     hostname: booking-2
+    environment:
+      <<: *app-env
+      HTTP_ADDR: ":8080"
+      DB_PRIMARY_DSN: postgres://app:app@postgres-primary:5432/booking_db
+      DB_REPLICA_DSN: postgres://app:app@postgres-replica:5432/booking_db
+      HOLD_TTL: 2m
+    depends_on:
+      postgres-primary: { condition: service_healthy }
+      postgres-replica: { condition: service_healthy }
+      kafka-init: { condition: service_completed_successfully }
+    restart: unless-stopped
 
   payment:
     image: ticketflow-app:latest
