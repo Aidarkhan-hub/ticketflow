@@ -119,3 +119,18 @@ scripts/                 demo.sh, failures.sh
 ```
 
 Подробный разбор по критериям оценки и вопросы к защите — в [docs/DEFENSE.md](docs/DEFENSE.md).
+
+## Команда и вклад
+
+Команда из двух человек: **Aidarkhan** и **Bakdaulet**.
+
+- **Первая версия проекта** (архитектура, сервисы, схемы БД, Kafka, сага, outbox, docker compose) разработана
+  совместно, без жёсткого деления по модулям. Код залит одним коммитом с аккаунта Aidarkhan.
+- **Доработки после первой версии** (Bakdaulet):
+  - dead-letter topics: «ядовитые» сообщения Kafka копируются в `<topic>.dlq`, а не теряются (`internal/kafkax`);
+  - ретраи создания топиков в `kafka-init` и DLQ-топики (`deploy/kafka/create-topics.sh`);
+  - интеграционные тесты: отсутствие двойного бронирования и идемпотентность (`internal/booking/service_test.go`);
+  - исправления сборки: `GOSUMDB=off` в Dockerfile, `go.sum`, устранение гонки за тег образа у `booking-2`;
+  - уточнения в [docs/DEFENSE.md](docs/DEFENSE.md).
+
+Оба участника разбираются во всём проекте и готовы отвечать по любой его части.
