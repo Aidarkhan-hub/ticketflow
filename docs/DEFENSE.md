@@ -128,16 +128,18 @@ docker compose exec postgres-primary psql -U app -d booking_db -f /demo/storage_
    `SELECT ... FROM seats WHERE ... ORDER BY seat_no FOR UPDATE`.
 2. Две транзакции хотят одно место: вторая **ждёт** блокировку. После COMMIT первой она перечитывает строку,
    видит `HELD` и получает 409. Так исключаются **lost update** и **write skew**.
-3. Блокировки берутся **в одном порядке** (`ORDER BY seat_no`), поэтому **deadlock** невозможен:
+3. Блокировки берутся **в одном порядке** (`ORDER BY seat_no`), поэтому **deadlock между бронями** исключён:
    нет ситуации, где A держит место 1 и ждёт 2, а B держит 2 и ждёт 1.
+   Фоновый expirer освобождает места без упорядочивания, поэтому в редком случае deadlock с ним возможен.
+   PostgreSQL его обнаружит (ошибка 40P01), а `platform.WithTx` повторит транзакцию, так что на корректность это не влияет.
 4. Атомарно, одной транзакцией, выполняются: idempotency key, места → HELD, бронь, событие в outbox.
 
 **Проверено нагрузочным тестом** (`loadtest -mode race`, 300 запросов, 100 одновременно): 1 ответ 202, 299 ответов 409.
 Тот же инвариант проверяет интеграционный тест `TestNoDoubleBooking` (50 горутин на одно место, ровно один успех).
 При 300 одновременных соединениях на Windows в Docker Desktop часть запросов даёт сетевую ошибку клиента (лимит окружения),
 двойной продажи при этом нет.
-200 транзакций с пересекающимися парами мест — 0 deadlock'ов и 0 двойных продаж.
-На защите: `go run ./cmd/loadtest -mode race -seat B-7 -n 300 -c 300`.
+На защите: `docker compose run --rm --no-deps booking-1 loadtest -url http://gateway -mode race -event 1 -seat B-7 -n 300 -c 100`
+(или `go run ./cmd/loadtest -mode race -event 1 -seat B-7 -n 300 -c 100` при установленном Go).
 
 **Почему не SERIALIZABLE?** Он бы тоже сработал (SSI в PostgreSQL), но при конфликте транзакция падает
 с ошибкой 40001, и её нужно повторять. Под нагрузкой на одно место это сотни ретраев.
@@ -227,9 +229,10 @@ docker compose exec postgres-primary psql -U app -d booking_db -f /demo/storage_
 - **Event-carried state transfer**: событие несёт все нужные данные (места, сумму, user_id),
   поэтому consumer'у не нужно ходить в чужую БД.
 - **Replay**: проекцию `event_sales` можно пересобрать, сбросив offset группы `notification-service` на начало
-  (Kafka хранит события 7 дней):
-  `kafka-consumer-groups.sh --reset-offsets --to-earliest --group notification-service --topic booking.events --execute`
-  (после очистки таблиц проекции).
+  (Kafka хранит события 7 дней). Порядок: остановить notification-service (`docker compose stop notification`,
+  сбросить offset можно только у неактивной группы), очистить таблицы проекции, выполнить
+  `kafka-consumer-groups.sh --reset-offsets --to-earliest --group notification-service --topic booking.events --execute`,
+  затем снова запустить сервис.
 
 **Показать:** Kafka UI → Topics → `booking.events` → Messages (видны заголовки `event-type`, `message-id`)
 и Consumers (lag по каждой группе).
@@ -240,7 +243,7 @@ docker compose exec postgres-primary psql -U app -d booking_db -f /demo/storage_
 
 1. `docker compose ps`, архитектурная диаграмма (1 мин).
 2. `./scripts/demo.sh`: бронь → идемпотентность → конфликт → сага → неуспешная оплата → уведомления → репликация → лидер → Avro (5 мин).
-3. `go run ./cmd/loadtest -mode race -seat B-7 -n 300 -c 300`: ровно 1 успех (1 мин).
+3. `docker compose run --rm --no-deps booking-1 loadtest -url http://gateway -mode race -event 1 -seat B-7 -n 300 -c 100`: ровно 1 успех (1 мин).
 4. Отказы: `./scripts/failures.sh kafka-broker`, затем `leader`, затем `payment-down` (3 мин).
 5. EXPLAIN-демо: partition pruning (1 мин).
 
@@ -309,9 +312,11 @@ docker compose exec postgres-primary psql -U app -d booking_db -f /demo/storage_
 
 ---
 
-## 12. Как разделить проект на двоих (для раздела «вклад каждого»)
+## 12. Вклад участников
 
-- **Участник 1**: booking-service (транзакции, блокировки, идемпотентность), схема БД, партиционирование, репликация PostgreSQL, loadtest.
-- **Участник 2**: Kafka-кластер, outbox, сага, payment-service и notification-service, Avro и эволюция схем, выбор лидера, сценарии отказов.
+Первая версия проекта разработана Aidarkhan и Bakdaulet совместно, без жёсткого деления по модулям
+(код залит одним коммитом с аккаунта Aidarkhan). Доработки после первой версии (DLQ, ретраи создания топиков,
+интеграционные тесты, исправления сборки, уточнения этого документа) сделал Bakdaulet. Подробно — в разделе
+«Команда и вклад» в README.
 
-Но на защите **каждый** должен уметь объяснить всё: особенно раздел 5 и outbox.
+На защите **каждый** должен уметь объяснить всё: особенно раздел 5 и outbox.

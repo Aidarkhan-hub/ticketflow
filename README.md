@@ -54,8 +54,7 @@ docker compose ps                   # все сервисы Up, kafka-init — E
 - API: http://localhost:8080  ·  Kafka UI: http://localhost:8090
 - Primary БД: `localhost:5432`, реплика: `localhost:5433` (логин/пароль `app` / `app`)
 
-> **go.sum**: файл создаётся при сборке (`go mod tidy` в Dockerfile). Чтобы сборка была воспроизводимой,
-> один раз выполните `go mod tidy` локально и закоммитьте `go.sum`.
+> **go.sum** закоммичен: версии и хеши всех зависимостей зафиксированы, сборка воспроизводима.
 
 ### Примеры запросов
 
@@ -83,12 +82,13 @@ curl -s localhost:8080/admin/encoding-demo   # JSON vs Avro
 
 ```bash
 # 300 человек одновременно бронируют ОДНО место → ровно один успех (202), остальные 409
-go run ./cmd/loadtest -mode race -event 1 -seat B-7 -n 300 -c 300
+go run ./cmd/loadtest -mode race -event 1 -seat B-7 -n 300 -c 100
 
 # пропускная способность: 1000 броней случайных мест
 go run ./cmd/loadtest -mode throughput -event 2 -n 1000 -c 50
 ```
-Без локального Go: `docker compose run --rm --no-deps booking-1 loadtest -url http://gateway -mode race -seat B-7 -n 300 -c 300`.
+Без локального Go: `docker compose run --rm --no-deps booking-1 loadtest -url http://gateway -mode race -event 1 -seat B-7 -n 300 -c 100`.
+При `-c 300` на Windows в Docker Desktop часть запросов может получить сетевую ошибку клиента (лимит окружения), двойной продажи при этом нет.
 
 ### Сценарии отказов
 
